@@ -1,15 +1,18 @@
-export const SOCKET_EVENTS ={
+const SOCKET_EVENTS ={
     BUZZ: "buzz",
     RESET: "reset",
     UPDATE_STATE: "update_state"
 } as const;
 
-export interface Player{
+interface Player{
     id: string;
     nickname: string;
     score: number;
 }
-export interface GameState {
+interface GameState {
     buzzedPlayer: string | null;
     players: Player[];
 }
+
+export {SOCKET_EVENTS}
+export type {Player, GameState};

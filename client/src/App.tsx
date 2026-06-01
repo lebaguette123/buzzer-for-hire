@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react'
-import { socket } from "./socket"
+import React, { useEffect, useState } from 'react'
+import {connectSocket, socket} from "./socket"
 import './App.css'
-import { SOCKET_EVENTS, type GameState } from "../../shared/types"
+import {type GameState, SOCKET_EVENTS} from "../../shared/types"
 
 function App() {
+    const [nickname, setNickname] = useState<string>("");
+    const [hasJoined, setHasJoined] = useState<boolean>(false);
+
     const [gameState, setGameState] = useState<GameState>({
         buzzedPlayer: null,
         players: []
@@ -14,12 +17,13 @@ function App() {
     const buzzedName = buzzedPlayerObj ? buzzedPlayerObj.nickname : "Someone";
 
     useEffect(()=>{
+        if (!hasJoined || !socket) return;
+
         const onConnect = ()=> console.log("Connected:", socket.id);
         const onDisconnect = () => console.log("Disconnected");
         const onUpdateState = (newState: GameState) =>{
             setGameState(newState);
         };
-
 
         socket.on("connect", onConnect)
         socket.on("disconnect", onDisconnect)
@@ -33,7 +37,36 @@ function App() {
           socket.off(SOCKET_EVENTS.UPDATE_STATE, onUpdateState);
 
         };
-      }, []);
+      }, [hasJoined]);
+
+      const handleJoinGame = (e: React.SyntheticEvent)=> {
+          e.preventDefault();
+          if(!nickname.trim()) return;
+          connectSocket(nickname.trim());
+          setHasJoined(true);
+      }
+
+      if (!hasJoined){
+          return (
+              <div className = "Login">
+                  <h1>Join Game</h1>
+                  <form onSubmit={handleJoinGame}>
+                      <label htmlFor="nickname">Enter Your Nickname:</label>
+                      <input
+                          id="nickname"
+                          type="text"
+                          value={nickname}
+                          onChange={(e) => setNickname(e.target.value)}
+                          maxLength={100}
+                          required
+                      />
+                      <button type="submit">
+                          Join
+                      </button>
+                  </form>
+              </div>
+          );
+      }
 
       return (
           <div className="App">
@@ -54,6 +87,16 @@ function App() {
               <button type="button" onClick={() => socket.emit(SOCKET_EVENTS.RESET)}>
                   Reset Buzzer
               </button>
+              <div className = "playerList">
+                  <h3>Connected Players ({gameState.players.length})</h3>
+                  <ul>
+                      {gameState.players.map(player => (
+                          <li key={player.id}>
+                              {player.nickname} {player.id === localStorage.getItem("player_id") ? "(You)" : ""}
+                          </li>
+                      ))}
+                  </ul>
+              </div>
           </div>
       );
 }

@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import express from "express";
 import { Server } from "socket.io"
-import { SOCKET_EVENTS, type Player, type GameState } from "../shared/types.js";
+import {type Player, type GameState, SOCKET_EVENTS} from "../shared/types.js";
 
 const app = express();
 const server = createServer(app);
