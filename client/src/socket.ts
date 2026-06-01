@@ -1,2 +1,17 @@
-import { io } from "socket.io-client"
-export const socket = io("http://localhost:3000")
+import {io, Socket} from "socket.io-client"
+let playerId = localStorage.getItem("player_id");
+if(!playerId) {
+    playerId = "usr_" + Math.random().toString(36).substring(2, 11);
+    localStorage.setItem("player_id", playerId);
+}
+
+export let socket: Socket;
+
+export function connectSocket(nickname: string){
+    socket = io("http://localhost:3000", {
+        auth: {
+            playerId: playerId,
+            nickname: nickname,
+        }
+    });
+}
