@@ -54,7 +54,7 @@ io.on("connection", (socket) => {
     socket.on(SOCKET_EVENTS.RESET, ()=>{
         buzzedPlayerId = null;
         console.log("Buzzer reset");
-        io.emit(SOCKET_EVENTS.RESET);
+        broadcastGameState();
     })
 });
 
