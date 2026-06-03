@@ -4,24 +4,39 @@ import './App.css'
 import {type GameState, SOCKET_EVENTS} from "../../shared/types"
 
 function App() {
-    const savedName = localStorage.getItem("player_nickname") || "";
     const [nickname, setNickname] = useState<string>("");
     const [hasJoined, setHasJoined] = useState<boolean>(false);
+    const [group, setGroup] = useState<string>("");
+    //const [points, setPoints] = useState<number>(100);
 
     const [gameState, setGameState] = useState<GameState>({
         buzzedPlayer: null,
+        hostPlayerId: null,
         players: []
     });
+
+    const localPlayerId = localStorage.getItem("player_id");
+    const isHost = localPlayerId !== null && localPlayerId === gameState.hostPlayerId;
     const currentBuzzedPlayer = gameState.buzzedPlayer;
     const isLocked = currentBuzzedPlayer !== null;
     const buzzedPlayerObj = gameState.players.find(p => p.id === currentBuzzedPlayer);
-    const buzzedName = buzzedPlayerObj ? buzzedPlayerObj.nickname : "Someone";
+    const buzzedName = buzzedPlayerObj?.nickname ?? "Someone";
+    //const buzzedGroup = buzzedPlayerObj?.group ?? "No Group";
+
+    useEffect(()=>{
+        const savedName = localStorage.getItem("player_nickname") || "";
+        const savedGroup = localStorage.getItem("player_group") || "";
+
+        if(savedName){
+            setNickname(savedName);
+            setGroup(savedGroup);
+            connectSocket(savedName, savedGroup || savedName)
+            setHasJoined(true);
+        }
+    }, []);
 
     useEffect(()=>{
         if (!hasJoined || !socket) return;
-        if (savedName && !socket){
-            connectSocket(savedName);
-        }
 
         const onConnect = ()=> console.log("Connected:", socket.id);
         const onDisconnect = () => console.log("Disconnected");
@@ -46,7 +61,11 @@ function App() {
       const handleJoinGame = (e: React.SyntheticEvent)=> {
           e.preventDefault();
           if(!nickname.trim()) return;
-          connectSocket(nickname.trim());
+          const cleanName = nickname.trim();
+          const cleanGroup = group.trim() || cleanName;
+          localStorage.setItem("player_nickname", cleanName);
+          localStorage.setItem("player_group", cleanGroup);
+          connectSocket(cleanName, cleanGroup);
           setHasJoined(true);
       }
 
@@ -64,6 +83,16 @@ function App() {
                           maxLength={100}
                           required
                       />
+                      <label htmlFor="group">
+                          Team (Optional):
+                      </label>
+                      <input
+                          id="group"
+                          type="text"
+                          value={group}
+                          onChange={(e) => setGroup(e.target.value)}
+                          placeholder="Leave blank for solo"
+                      />
                       <button type="submit">
                           Join
                       </button>
@@ -74,23 +103,32 @@ function App() {
 
       return (
           <div className="App">
-            <h1>Buzzer App</h1>
+            <h1>Buzzer App {isHost && "(Host)"}</h1>
               <div className = "status">
-                  {currentBuzzedPlayer ? (
+                  {isLocked ? (
                       <h2>
-                          {currentBuzzedPlayer === localStorage.getItem("player_id") ? "You buzzed!" : `${buzzedName} buzzed!` }
+                          {currentBuzzedPlayer === localPlayerId ? "You buzzed!" : `${buzzedName} buzzed!` }
                       </h2>
                   ):(
                       <h2>Ready</h2>
                   )}
               </div>
-            <button
-            type="button" onClick={() => socket?.emit(SOCKET_EVENTS.BUZZ)} disabled={isLocked}>
-                {isLocked ? "Locked" : "Buzz"}
-            </button>
-              <button type="button" onClick={() => socket.emit(SOCKET_EVENTS.RESET)}>
-                  Reset Buzzer
-              </button>
+              {isHost ? (
+                  <div className="host-panel">
+                      <h3>Host Console</h3>
+                  </div>
+              ):(
+                  <div className="player-panel">
+                      <button
+                          type="button"
+                          onClick={() => socket?.emit(SOCKET_EVENTS.BUZZ)}
+                          disabled={isLocked}
+                      >
+                          {isLocked ? "Locked" : "Buzz"}
+                      </button>
+                  </div>
+              )}
+
               <div className = "playerList">
                   <h3>Connected Players ({gameState.players.length})</h3>
                   <ul>

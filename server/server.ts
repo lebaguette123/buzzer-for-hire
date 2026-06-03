@@ -7,23 +7,36 @@ const app = express();
 const server = createServer(app);
 const io = new Server(server, { cors: { origin: "*" } });
 
-const activePlayers: Record<string, Player & { currentSocketId: string}> = {};
+const activePlayers: Record<string, Player & { currentSocketId: string; }> = {};
 let buzzedPlayerId: string | null = null;
+let hostPlayerId: string | null = null;
 
 function broadcastGameState(){
     const state: GameState ={
         buzzedPlayer: buzzedPlayerId,
-        players: Object.values(activePlayers).map(p => ({id: p.id, nickname: p.nickname, score: p.score}))
+        hostPlayerId: hostPlayerId,
+        players: Object.values(activePlayers).map(p => ({
+            id: p.id,
+            nickname: p.nickname,
+            score: p.score,
+            group: p.group,
+        }))
     }
     io.emit(SOCKET_EVENTS.UPDATE_STATE, state);
 }
 io.on("connection", (socket) => {
     const playerId = socket.handshake.auth.playerId;
     const nickname = socket.handshake.auth.nickname || `Player_${socket.id.substring(0,4)}`;
+    const group = socket.handshake.auth.group || nickname;
+
     if (!playerId) {
         console.log(`Rejected connection: Missing playerId from socket ${socket.id} to new socket: ${socket.id}`);
         socket.disconnect()
         return;
+    }
+    if(!hostPlayerId){
+        hostPlayerId = playerId;
+        console.log(`Host designated. Player: ${nickname} (${playerId})`);
     }
     if (activePlayers[playerId]){
         console.log(`Player reconnected! Re-mapping ${activePlayers[playerId].nickname}`);
@@ -34,6 +47,7 @@ io.on("connection", (socket) => {
             id: playerId,
             nickname: nickname,
             score: 0,
+            group: group,
             currentSocketId: socket.id,
         };
     }
@@ -45,6 +59,7 @@ io.on("connection", (socket) => {
     });
 
     socket.on(SOCKET_EVENTS.BUZZ, ()=>{
+        if(playerId === hostPlayerId) return;
         if (!buzzedPlayerId) {
             buzzedPlayerId = playerId;
             console.log(`Buzzer pressed by: ${activePlayers[playerId]?.nickname}`);
@@ -52,14 +67,35 @@ io.on("connection", (socket) => {
         }
     });
     socket.on(SOCKET_EVENTS.RESET, ()=>{
+        if(playerId !== hostPlayerId){
+            console.warn(`Unauthorized reset by ${nickname}`)
+            return;
+        }
         buzzedPlayerId = null;
         console.log("Buzzer reset");
         broadcastGameState();
-    })
+    });
+    socket.on(SOCKET_EVENTS.SCORE_ADJUST, (data: { targetName: string; points: number }) => {
+        if (playerId !== hostPlayerId) return;
+        Object.values(activePlayers).forEach(p => {
+            if(p.group === data.targetName){
+                p.score += data.points
+            }
+        });
+
+        if (buzzedPlayerId && activePlayers[buzzedPlayerId]){
+            if(activePlayers[buzzedPlayerId]?.group === data.targetName){
+                buzzedPlayerId = null;
+            }
+        }
+        broadcastGameState();
+    });
+
 });
 
-server.listen(3000, () => {
-    console.log(`Server started on port 3000`);
+const PORT = 3000;
+server.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server started on port ${PORT}. Players connect using local IP`);
 });
 
 
