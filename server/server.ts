@@ -47,7 +47,7 @@ io.on("connection", (socket) => {
     socket.on(SOCKET_EVENTS.BUZZ, ()=>{
         if (!buzzedPlayerId) {
             buzzedPlayerId = playerId;
-            console.log(`Buzzer pressed by: ${activePlayers[playerId?.nickname]}`);
+            console.log(`Buzzer pressed by: ${activePlayers[playerId]?.nickname}`);
             broadcastGameState();
         }
     });

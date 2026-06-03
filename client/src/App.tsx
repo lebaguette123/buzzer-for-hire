@@ -4,6 +4,7 @@ import './App.css'
 import {type GameState, SOCKET_EVENTS} from "../../shared/types"
 
 function App() {
+    const savedName = localStorage.getItem("player_nickname") || "";
     const [nickname, setNickname] = useState<string>("");
     const [hasJoined, setHasJoined] = useState<boolean>(false);
 
@@ -18,6 +19,9 @@ function App() {
 
     useEffect(()=>{
         if (!hasJoined || !socket) return;
+        if (savedName && !socket){
+            connectSocket(savedName);
+        }
 
         const onConnect = ()=> console.log("Connected:", socket.id);
         const onDisconnect = () => console.log("Disconnected");
@@ -81,7 +85,7 @@ function App() {
                   )}
               </div>
             <button
-            type="button" onClick={() => socket.emit(SOCKET_EVENTS.BUZZ)} disabled={isLocked}>
+            type="button" onClick={() => socket?.emit(SOCKET_EVENTS.BUZZ)} disabled={isLocked}>
                 {isLocked ? "Locked" : "Buzz"}
             </button>
               <button type="button" onClick={() => socket.emit(SOCKET_EVENTS.RESET)}>

@@ -8,6 +8,7 @@ if(!playerId) {
 export let socket: Socket;
 
 export function connectSocket(nickname: string){
+    localStorage.setItem("player_nickname", nickname);
     socket = io("http://localhost:3000", {
         auth: {
             playerId: playerId,
