@@ -29,33 +29,49 @@ io.on("connection", (socket) => {
     const nickname = socket.handshake.auth.nickname || `Player_${socket.id.substring(0,4)}`;
     const group = socket.handshake.auth.group || nickname;
 
-    if (!playerId) {
+    if (!playerId || !nickname) {
         console.log(`Rejected connection: Missing playerId from socket ${socket.id} to new socket: ${socket.id}`);
         socket.disconnect()
         return;
     }
-    if(!hostPlayerId){
+    if(activePlayers[playerId]){
+        activePlayers[playerId].currentSocketId = socket.id;
+        console.log(`[Reconnected] ${nickname} resumed their session.`)
+    }
+    else{
+        activePlayers[playerId] ={
+            id:playerId,
+            nickname: nickname,
+            currentSocketId:socket.id,
+            score:0,
+            group:group
+        };
+    }
+
+    if(!hostPlayerId || !activePlayers[hostPlayerId]){
         hostPlayerId = playerId;
         console.log(`Host designated. Player: ${nickname} (${playerId})`);
-    }
-    if (activePlayers[playerId]){
-        console.log(`Player reconnected! Re-mapping ${activePlayers[playerId].nickname}`);
-        activePlayers[playerId].currentSocketId = socket.id;
-    } else{
-        console.log(`New player joined: ${nickname} (${playerId})`);
-        activePlayers[playerId] ={
-            id: playerId,
-            nickname: nickname,
-            score: 0,
-            group: group,
-            currentSocketId: socket.id,
-        };
     }
 
     broadcastGameState();
 
-    socket.on("disconnect", () =>{
+    socket.on("disconnect", () => {
         console.log(`Socket disconnected: ${socket.id}`);
+        if (activePlayers[playerId]) {
+            if (socket.id === activePlayers[playerId].currentSocketId) {
+                delete activePlayers[playerId];
+
+                if (hostPlayerId === playerId) {
+                    hostPlayerId = null;
+                    console.log("Host has left the game.");
+                }
+                if (buzzedPlayerId === playerId) {
+                    buzzedPlayerId = null;
+                }
+
+                broadcastGameState();
+            }
+        }
     });
 
     socket.on(SOCKET_EVENTS.BUZZ, ()=>{
@@ -88,6 +104,17 @@ io.on("connection", (socket) => {
                 buzzedPlayerId = null;
             }
         }
+        broadcastGameState();
+    });
+
+    socket.on(SOCKET_EVENTS.END_GAME, () => {
+        Object.keys(activePlayers).forEach(id => {
+            const player = activePlayers[id];
+            if(player){
+                player.score = 0;
+                player.group = "";
+            }
+        });
         broadcastGameState();
     });
 

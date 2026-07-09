@@ -2,7 +2,8 @@ export const SOCKET_EVENTS ={
     BUZZ: "buzz",
     RESET: "reset",
     UPDATE_STATE: "update_state",
-    SCORE_ADJUST: "score_adjust"
+    SCORE_ADJUST: "score_adjust",
+    END_GAME: "end_game",
 } as const;
 
 export interface Player{

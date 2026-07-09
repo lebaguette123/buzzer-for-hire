@@ -4,16 +4,27 @@ import './App.css'
 import {type GameState, SOCKET_EVENTS} from "../../shared/types"
 
 function App() {
-    const [nickname, setNickname] = useState<string>("");
-    const [hasJoined, setHasJoined] = useState<boolean>(false);
-    const [group, setGroup] = useState<string>("");
-    //const [points, setPoints] = useState<number>(100);
+    const [nickname, setNickname] = useState(() => localStorage.getItem('player_nickname') || "");
+    const [hasJoined, setHasJoined] = useState(() => !!localStorage.getItem('player_nickname'));
+    const [group, setGroup] = useState(() => localStorage.getItem('player_group') || "");
+    const [selectedGroup, setSelectedGroup] = useState<string>("");
 
     const [gameState, setGameState] = useState<GameState>({
         buzzedPlayer: null,
         hostPlayerId: null,
         players: []
     });
+    const handleLeaveGame = () => {
+        if (socket) {
+            socket.disconnect();
+        }
+        localStorage.removeItem('player_nickname');
+        localStorage.removeItem('player_group');
+
+        setNickname("");
+        setGroup("");
+        setHasJoined(false);
+    };
 
     const localPlayerId = localStorage.getItem("player_id");
     const isHost = localPlayerId !== null && localPlayerId === gameState.hostPlayerId;
@@ -21,18 +32,13 @@ function App() {
     const isLocked = currentBuzzedPlayer !== null;
     const buzzedPlayerObj = gameState.players.find(p => p.id === currentBuzzedPlayer);
     const buzzedName = buzzedPlayerObj?.nickname ?? "Someone";
-    //const buzzedGroup = buzzedPlayerObj?.group ?? "No Group";
+    const uniqueGroups = Array.from(new Set(gameState.players.map(p => p.group)));
 
     useEffect(()=>{
-        const savedName = localStorage.getItem("player_nickname") || "";
-        const savedGroup = localStorage.getItem("player_group") || "";
-
-        if(savedName){
-            setNickname(savedName);
-            setGroup(savedGroup);
-            connectSocket(savedName, savedGroup || savedName)
-            setHasJoined(true);
+        if(nickname){
+            connectSocket(nickname, group || nickname);
         }
+        //eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     useEffect(()=>{
@@ -42,7 +48,14 @@ function App() {
         const onDisconnect = () => console.log("Disconnected");
         const onUpdateState = (newState: GameState) =>{
             setGameState(newState);
+            if (newState.buzzedPlayer !== null){
+                const buzzedPlayerObj = newState.players.find(p => p.id === newState.buzzedPlayer);
+                if(buzzedPlayerObj){
+                    setSelectedGroup(buzzedPlayerObj.group)
+                }
+            }
         };
+
 
         socket.on("connect", onConnect)
         socket.on("disconnect", onDisconnect)
@@ -116,6 +129,60 @@ function App() {
               {isHost ? (
                   <div className="host-panel">
                       <h3>Host Console</h3>
+                      <button
+                          type="button"
+                          onClick={() => socket?.emit(SOCKET_EVENTS.RESET)}
+                      >
+                          Reset
+                      </button>
+                      <button
+                          type="button"
+                          onClick={() => socket?.emit(SOCKET_EVENTS.END_GAME)}
+                      >
+                          End Game
+                      </button>
+                      <button
+                          type="button"
+                          onClick={handleLeaveGame}
+                      >
+                          Leave Game
+                      </button>
+                      <div className="teams-container">
+                          {uniqueGroups.map((groupName) => {
+                              const groupMembers = gameState.players.filter(p => p.group === groupName);
+                              const isSelected = groupName === selectedGroup;
+
+                              return(
+                                  <div
+                                      key={groupName}
+                                      className={`group-card ${isSelected ? "selected-team" : ""}`}
+                                  >
+                                      <button type="button" onClick={() => setSelectedGroup(groupName)}>
+                                          Select {groupName}
+                                      </button>
+
+                                      <ul>
+                                          {groupMembers.map(player => (
+                                              <li key={player.id}>
+                                                  {player.nickname} ({player.score} pts)
+                                              </li>
+                                          ))}
+                                      </ul>
+
+                                  </div>
+                              );
+                          })}
+                      </div>
+
+                      <div className="points-controls">
+                          <button
+                              type="button"
+                              disabled={!selectedGroup}
+                              onClick={() => socket?.emit(SOCKET_EVENTS.SCORE_ADJUST, { targetName: selectedGroup, points: 4})}
+                          >
+                              +4
+                          </button>
+                      </div>
                   </div>
               ):(
                   <div className="player-panel">
@@ -125,6 +192,12 @@ function App() {
                           disabled={isLocked}
                       >
                           {isLocked ? "Locked" : "Buzz"}
+                      </button>
+                      <button
+                          type="button"
+                          onClick={handleLeaveGame}
+                      >
+                          Leave Game
                       </button>
                   </div>
               )}
