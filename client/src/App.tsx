@@ -150,30 +150,52 @@ function App() {
                           Leave Game
                       </button>
                       <div className="teams-container">
-                          {uniqueGroups.map((groupName) => {
-                              const groupMembers = gameState.players.filter(p => p.group === groupName);
-                              const isSelected = groupName === selectedGroup;
-
-                              return(
-                                  <div
-                                      key={groupName}
-                                      className={`group-card ${isSelected ? "selected-team" : ""}`}
-                                  >
-                                      <button type="button" onClick={() => setSelectedGroup(groupName)}>
-                                          Select {groupName}
-                                      </button>
-
-                                      <ul>
-                                          {groupMembers.map(player => (
-                                              <li key={player.id}>
-                                                  {player.nickname} ({player.score} pts)
-                                              </li>
-                                          ))}
-                                      </ul>
-
-                                  </div>
-                              );
-                          })}
+                          <table className="host-table">
+                              <thead>
+                              <tr>
+                                  <th>Action</th>
+                                  <th>Team / Individual</th>
+                                  <th>Status</th>
+                                  <th>Roster</th>
+                              </tr>
+                              </thead>
+                              <tbody>
+                              {uniqueGroups.map((groupName) => {
+                                  const groupMembers = gameState.players.filter(p => p.group === groupName);
+                                  const isSelected = groupName === selectedGroup;
+                                  const hasActiveBuzzer = groupMembers.some(p => p.id === currentBuzzedPlayer);
+                                  return (
+                                      <tr
+                                          key={groupName}
+                                          className={`${isSelected ? "selected-row" : ""} ${hasActiveBuzzer ? "buzzed-row" : ""}`}
+                                      >
+                                          <td>
+                                              <button
+                                                  type="button"
+                                                  className="select-btn"
+                                                  onClick={() => setSelectedGroup(groupName)}
+                                              >
+                                                  {isSelected ? "Selected" : "Select"}
+                                              </button>
+                                          </td>
+                                          <td>
+                                              <strong>{groupName}</strong>
+                                          </td>
+                                          <td>
+                                              {hasActiveBuzzer ? (
+                                                  <span className="buzz-badge">BUZZED!</span>
+                                              ) : (
+                                                  <span className="idle-badge">-</span>
+                                              )}
+                                          </td>
+                                          <td>
+                                              {groupMembers.map(p => `${p.nickname} (${p.score} pts)`).join(", ")}
+                                          </td>
+                                      </tr>
+                                  );
+                              })}
+                              </tbody>
+                          </table>
                       </div>
 
                       {/* TODO: Add more score buttons, and each one should have a -itself */}
@@ -191,6 +213,7 @@ function App() {
                   <div className="player-panel">
                       <button
                           type="button"
+                          className={`buzz-btn ${isLocked ? "btn-disabled" : "btn-active"}`}
                           onClick={() => socket?.emit(SOCKET_EVENTS.BUZZ)}
                           disabled={isLocked}
                       >
