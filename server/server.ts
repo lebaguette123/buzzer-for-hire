@@ -8,6 +8,7 @@ const server = createServer(app);
 const io = new Server(server, { cors: { origin: "*" } });
 
 const activePlayers: Record<string, Player & { currentSocketId: string; }> = {};
+const disconnectTimeouts: Record<string, NodeJS.Timeout> = {};
 let buzzedPlayerId: string | null = null;
 let hostPlayerId: string | null = null;
 
@@ -34,8 +35,15 @@ io.on("connection", (socket) => {
         socket.disconnect()
         return;
     }
+    if (disconnectTimeouts[playerId]){
+        clearTimeout(disconnectTimeouts[playerId]);
+        delete disconnectTimeouts[playerId];
+        console.log(`[Saved] ${nickname} reconnected before timeout.`);
+    }
     if(activePlayers[playerId]){
         activePlayers[playerId].currentSocketId = socket.id;
+        activePlayers[playerId].nickname = nickname;
+        activePlayers[playerId].group = group || nickname;
         console.log(`[Reconnected] ${nickname} resumed their session.`)
     }
     else{
@@ -56,21 +64,20 @@ io.on("connection", (socket) => {
     broadcastGameState();
 
     socket.on("disconnect", () => {
-        console.log(`Socket disconnected: ${socket.id}`);
-        if (activePlayers[playerId]) {
-            if (socket.id === activePlayers[playerId].currentSocketId) {
+        if (activePlayers[playerId] && socket.id === activePlayers[playerId].currentSocketId) {
+            console.log(`Socket dropped: ${socket.id}. Starting 10s grace period for ${nickname}.`);
+            disconnectTimeouts[playerId] = setTimeout(() => {
+                console.log(`[Timeout] Erasing stale player: ${nickname}`);
                 delete activePlayers[playerId];
-
+                delete disconnectTimeouts[playerId];
                 if (hostPlayerId === playerId) {
-                    hostPlayerId = null;
-                    console.log("Host has left the game.");
+                    const remaining = Object.keys(activePlayers);
+                    hostPlayerId = remaining[0] ?? null;
                 }
-                if (buzzedPlayerId === playerId) {
-                    buzzedPlayerId = null;
-                }
+                if (buzzedPlayerId === playerId) buzzedPlayerId = null;
 
                 broadcastGameState();
-            }
+            }, 10000);
         }
     });
 
@@ -105,6 +112,25 @@ io.on("connection", (socket) => {
             }
         }
         broadcastGameState();
+    });
+
+    socket.on(SOCKET_EVENTS.LEAVE_GAME, () => {
+        console.log(`[Explicit Leave] ${nickname} clicked leave.`);
+
+        delete activePlayers[playerId];
+        if (disconnectTimeouts[playerId]) {
+            clearTimeout(disconnectTimeouts[playerId]);
+            delete disconnectTimeouts[playerId];
+        }
+
+        if (hostPlayerId === playerId) {
+            const remaining = Object.keys(activePlayers);
+            hostPlayerId = remaining[0] ?? null;
+        }
+        if (buzzedPlayerId === playerId) buzzedPlayerId = null;
+
+        broadcastGameState();
+        socket.disconnect();
     });
 
     socket.on(SOCKET_EVENTS.END_GAME, (data: { clearGroups: boolean }) => {

@@ -17,7 +17,7 @@ function App() {
     });
     const handleLeaveGame = () => {
         if (socket) {
-            socket.disconnect();
+            socket.emit(SOCKET_EVENTS.LEAVE_GAME);
         }
         localStorage.removeItem('player_nickname');
         localStorage.removeItem('player_group');
@@ -43,6 +43,9 @@ function App() {
     }, []);
 
     useEffect(()=>{
+        if (hasJoined && !socket){
+            connectSocket(nickname, group);
+        }
         if (!hasJoined || !socket) return;
 
         const onConnect = ()=> console.log("Connected:", socket.id);
@@ -70,7 +73,7 @@ function App() {
           socket.off(SOCKET_EVENTS.UPDATE_STATE, onUpdateState);
 
         };
-      }, [hasJoined]);
+      }, [hasJoined, nickname, group]);
 
       const handleJoinGame = (e: React.SyntheticEvent)=> {
           e.preventDefault();
@@ -180,7 +183,7 @@ function App() {
                           })}
                       </div>
 
-                      //TODO: Add more score buttons, and each one should have a - itself
+                      {/* TODO: Add more score buttons, and each one should have a -itself */}
                       <div className="points-controls">
                           <button
                               type="button"
