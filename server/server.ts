@@ -9,6 +9,7 @@ const io = new Server(server, { cors: { origin: "*" } });
 
 const activePlayers: Record<string, Player & { currentSocketId: string; }> = {};
 const disconnectTimeouts: Record<string, NodeJS.Timeout> = {};
+let groupPoints: { [groupName: string]: number } ={};
 let buzzedPlayerId: string | null = null;
 let hostPlayerId: string | null = null;
 
@@ -21,7 +22,8 @@ function broadcastGameState(){
             nickname: p.nickname,
             score: p.score,
             group: p.group,
-        }))
+        })),
+        groupPoints: groupPoints || {},
     }
     io.emit(SOCKET_EVENTS.UPDATE_STATE, state);
 }
@@ -98,19 +100,19 @@ io.on("connection", (socket) => {
         console.log("Buzzer reset");
         broadcastGameState();
     });
-    socket.on(SOCKET_EVENTS.SCORE_ADJUST, (data: { targetName: string; points: number }) => {
+    socket.on(SOCKET_EVENTS.SCORE_ADJUST, (data: { targetType: 'group' | 'player'; targetId: string; points: number }) => {
         if (playerId !== hostPlayerId) return;
-        Object.values(activePlayers).forEach(p => {
-            if(p.group === data.targetName){
-                p.score += data.points
-            }
-        });
 
-        if (buzzedPlayerId && activePlayers[buzzedPlayerId]){
-            if(activePlayers[buzzedPlayerId]?.group === data.targetName){
-                buzzedPlayerId = null;
+        if (data.targetType === 'group') {
+            const currentPoints = groupPoints[data.targetId] || 0;
+            groupPoints[data.targetId] = currentPoints + data.points;
+        } else if (data.targetType === 'player') {
+            const targetPlayer = activePlayers[data.targetId];
+            if (targetPlayer) {
+                targetPlayer.score += data.points;
             }
         }
+        buzzedPlayerId = null;
         broadcastGameState();
     });
 

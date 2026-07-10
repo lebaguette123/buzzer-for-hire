@@ -17,5 +17,6 @@ export interface GameState {
     buzzedPlayer: string | null;
     hostPlayerId: string | null;
     players: Player[];
+    groupPoints: { [groupName: string]: number };
 }
 

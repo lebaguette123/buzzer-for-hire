@@ -1,1 +1,8 @@
-
+.player-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 4px 0;
+    max-width: 220px;
+    margin: 0 auto;
+}

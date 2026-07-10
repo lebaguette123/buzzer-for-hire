@@ -7,13 +7,14 @@ function App() {
     const [nickname, setNickname] = useState(() => localStorage.getItem('player_nickname') || "");
     const [hasJoined, setHasJoined] = useState(() => !!localStorage.getItem('player_nickname'));
     const [group, setGroup] = useState(() => localStorage.getItem('player_group') || "");
-    const [selectedGroup, setSelectedGroup] = useState<string>("");
+    const [scoreTarget, setScoreTarget] = useState<{ type: 'group' | 'player'; id: string }>({type: 'group', id: ''});
     const [clearGroups, setClearGroups] = useState(false);
 
     const [gameState, setGameState] = useState<GameState>({
         buzzedPlayer: null,
         hostPlayerId: null,
-        players: []
+        players: [],
+        groupPoints: {},
     });
     const handleLeaveGame = () => {
         if (socket) {
@@ -43,12 +44,20 @@ function App() {
 
         const onConnect = ()=> console.log("Connected:", socket.id);
         const onDisconnect = () => console.log("Disconnected");
-        const onUpdateState = (newState: GameState) =>{
+        const onUpdateState = (newState: GameState) => {
             setGameState(newState);
-            if (newState.buzzedPlayer !== null){
+            if (newState.buzzedPlayer !== null) {
                 const buzzedPlayerObj = newState.players.find(p => p.id === newState.buzzedPlayer);
-                if(buzzedPlayerObj){
-                    setSelectedGroup(buzzedPlayerObj.group)
+                if (buzzedPlayerObj) {
+                    setScoreTarget(currentTarget => {
+                        if (currentTarget.id) {
+                            return currentTarget;
+                        }
+                        return {
+                            type: 'group',
+                            id: buzzedPlayerObj.group
+                        };
+                    });
                 }
             }
         };
@@ -138,11 +147,14 @@ function App() {
                       >
                           End Game
                       </button>
-                      <input
-                          type="checkbox"
-                          checked={clearGroups}
-                          onChange={(e) => setClearGroups(e.target.checked)}
-                      />
+                      <label>
+                          <input
+                              type="checkbox"
+                              checked={clearGroups}
+                              onChange={(e) => setClearGroups(e.target.checked)}
+
+                          /> Reset Groups
+                      </label>
                       <button
                           type="button"
                           onClick={handleLeaveGame}
@@ -162,34 +174,45 @@ function App() {
                               <tbody>
                               {uniqueGroups.map((groupName) => {
                                   const groupMembers = gameState.players.filter(p => p.group === groupName);
-                                  const isSelected = groupName === selectedGroup;
-                                  const hasActiveBuzzer = groupMembers.some(p => p.id === currentBuzzedPlayer);
+                                  const individualSum = groupMembers.reduce((sum, p) => sum + p.score, 0);
+                                  const collectiveTeamPoints = (gameState.groupPoints && gameState.groupPoints[groupName]) || 0;
+                                  const totalTeamScore = collectiveTeamPoints + individualSum;
+                                  const hasActiveBuzzer = groupMembers.some(p => p.id === gameState.buzzedPlayer);
+                                  const isGroupSelected = scoreTarget.type === 'group' && scoreTarget.id === groupName;
+
                                   return (
-                                      <tr
-                                          key={groupName}
-                                          className={`${isSelected ? "selected-row" : ""} ${hasActiveBuzzer ? "buzzed-row" : ""}`}
-                                      >
+                                      <tr key={groupName} className={`${isGroupSelected ? "selected-row" : ""} ${hasActiveBuzzer ? "buzzed-row" : ""}`}>
                                           <td>
                                               <button
                                                   type="button"
                                                   className="select-btn"
-                                                  onClick={() => setSelectedGroup(groupName)}
+                                                  onClick={() => setScoreTarget({ type: 'group', id: groupName })}
                                               >
-                                                  {isSelected ? "Selected" : "Select"}
+                                                  {isGroupSelected ? "Selected Team" : "Select Team"}
                                               </button>
                                           </td>
                                           <td>
-                                              <strong>{groupName}</strong>
+                                              <strong>{groupName}</strong> ({totalTeamScore} pts total | {collectiveTeamPoints} team-only pts)
                                           </td>
                                           <td>
-                                              {hasActiveBuzzer ? (
-                                                  <span className="buzz-badge">BUZZED!</span>
-                                              ) : (
-                                                  <span className="idle-badge">-</span>
-                                              )}
+                                              {hasActiveBuzzer ? <span className="buzz-badge">BUZZED!</span> : <span className="idle-badge">-</span>}
                                           </td>
                                           <td>
-                                              {groupMembers.map(p => `${p.nickname} (${p.score} pts)`).join(", ")}
+                                              <div className="player-buttons">
+                                                  {groupMembers.map(player => {
+                                                      const isPlayerSelected = scoreTarget.type === 'player' && scoreTarget.id === player.id;
+                                                      return (
+                                                          <button
+                                                              key={player.id}
+                                                              type="button"
+                                                              className={`individual-select-btn ${isPlayerSelected ? "active-player-target" : ""}`}
+                                                              onClick={() => setScoreTarget({ type: 'player', id: player.id })}
+                                                          >
+                                                              {player.nickname} ({player.score} pts)
+                                                          </button>
+                                                      );
+                                                  })}
+                                              </div>
                                           </td>
                                       </tr>
                                   );
@@ -202,8 +225,8 @@ function App() {
                       <div className="points-controls">
                           <button
                               type="button"
-                              disabled={!selectedGroup}
-                              onClick={() => socket?.emit(SOCKET_EVENTS.SCORE_ADJUST, { targetName: selectedGroup, points: 4})}
+                              disabled={!scoreTarget.id}
+                              onClick={() => socket?.emit(SOCKET_EVENTS.SCORE_ADJUST, { targetType: scoreTarget.type, targetId: scoreTarget.id, points: 4 })}
                           >
                               +4
                           </button>
@@ -218,6 +241,13 @@ function App() {
                           disabled={isLocked}
                       >
                           {isLocked ? "Locked" : "Buzz"}
+                      </button>
+                      <button
+                          type="button"
+                          className="edit-profile-button"
+                          onClick={()=>setHasJoined(false)}
+                      >
+                          Change Team / Name
                       </button>
                       <button
                           type="button"
