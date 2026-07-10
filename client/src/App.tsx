@@ -36,13 +36,6 @@ function App() {
     const uniqueGroups = Array.from(new Set(gameState.players.map(p => p.group)));
 
     useEffect(()=>{
-        if(nickname){
-            connectSocket(nickname, group || nickname);
-        }
-        //eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    useEffect(()=>{
         if (hasJoined && !socket){
             connectSocket(nickname, group);
         }
@@ -217,7 +210,7 @@ function App() {
                   <ul>
                       {gameState.players.map(player => (
                           <li key={player.id}>
-                              {player.nickname} {player.id === localStorage.getItem("player_id") ? "(You)" : ""}
+                              {player.nickname} [{player.group}] ({player.score} pts) {player.id === localStorage.getItem("player_id") ? " (You)" : ""}
                           </li>
                       ))}
                   </ul>
