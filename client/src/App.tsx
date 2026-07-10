@@ -8,6 +8,7 @@ function App() {
     const [hasJoined, setHasJoined] = useState(() => !!localStorage.getItem('player_nickname'));
     const [group, setGroup] = useState(() => localStorage.getItem('player_group') || "");
     const [selectedGroup, setSelectedGroup] = useState<string>("");
+    const [clearGroups, setClearGroups] = useState(false);
 
     const [gameState, setGameState] = useState<GameState>({
         buzzedPlayer: null,
@@ -137,10 +138,15 @@ function App() {
                       </button>
                       <button
                           type="button"
-                          onClick={() => socket?.emit(SOCKET_EVENTS.END_GAME)}
+                          onClick={() => socket?.emit(SOCKET_EVENTS.END_GAME, { clearGroups })}
                       >
                           End Game
                       </button>
+                      <input
+                          type="checkbox"
+                          checked={clearGroups}
+                          onChange={(e) => setClearGroups(e.target.checked)}
+                      />
                       <button
                           type="button"
                           onClick={handleLeaveGame}
@@ -174,6 +180,7 @@ function App() {
                           })}
                       </div>
 
+                      //TODO: Add more score buttons, and each one should have a - itself
                       <div className="points-controls">
                           <button
                               type="button"

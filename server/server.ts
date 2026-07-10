@@ -107,14 +107,18 @@ io.on("connection", (socket) => {
         broadcastGameState();
     });
 
-    socket.on(SOCKET_EVENTS.END_GAME, () => {
-        Object.keys(activePlayers).forEach(id => {
-            const player = activePlayers[id];
-            if(player){
-                player.score = 0;
-                player.group = "";
+    socket.on(SOCKET_EVENTS.END_GAME, (data: { clearGroups: boolean }) => {
+        if (playerId !== hostPlayerId) return;
+
+        buzzedPlayerId = null;
+
+        Object.values(activePlayers).forEach(p => {
+            p.score = 0;
+            if (data?.clearGroups) {
+                p.group = "";
             }
         });
+
         broadcastGameState();
     });
 
