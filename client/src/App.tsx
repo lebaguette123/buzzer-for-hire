@@ -90,30 +90,36 @@ function App() {
 
       if (!hasJoined){
           return (
-              <div className = "Login">
-                  <h1>Join Game</h1>
-                  <form onSubmit={handleJoinGame}>
-                      <label htmlFor="nickname">Enter Your Nickname:</label>
-                      <input
-                          id="nickname"
-                          type="text"
-                          value={nickname}
-                          onChange={(e) => setNickname(e.target.value)}
-                          maxLength={100}
-                          required
-                      />
-                      <label htmlFor="group">
-                          Team (Optional):
-                      </label>
-                      <input
-                          id="group"
-                          type="text"
-                          value={group}
-                          onChange={(e) => setGroup(e.target.value)}
-                          placeholder="Leave blank for solo"
-                      />
+              <div className="login">
+                  <h1 className="form-heading">Login</h1>
+                  <form className="login-form" onSubmit={handleJoinGame}>
+                      <div className="form-group">
+                          <label htmlFor="nickname">
+                              Enter Your Nickname
+                          </label>
+                          <input
+                              id="nickname"
+                              type="text"
+                              value={nickname}
+                              onChange={(e) => setNickname(e.target.value)}
+                              maxLength={100}
+                              required
+                          />
+                      </div>
+                      <div className="form-group">
+                          <label htmlFor="group">
+                              Team (Optional)
+                          </label>
+                          <input
+                              id="group"
+                              type="text"
+                              value={group}
+                              onChange={(e) => setGroup(e.target.value)}
+                              placeholder="Leave blank for solo"
+                          />
+                      </div>
                       <button type="submit">
-                          Join
+                          Join Game
                       </button>
                   </form>
               </div>
@@ -121,46 +127,73 @@ function App() {
       }
 
       return (
-          <div className="App">
-            <h1>Buzzer App {isHost && "(Host)"}</h1>
-              <div className = "status">
-                  {isLocked ? (
-                      <h2>
-                          {currentBuzzedPlayer === localPlayerId ? "You buzzed!" : `${buzzedName} buzzed!` }
-                      </h2>
-                  ):(
-                      <h2>Ready</h2>
-                  )}
+          <div className="app">
+              <div className="game-header">
+                  <h1>Buzzer App {isHost && "(Host)"}</h1>
+                  <div className = "status">
+                      {isLocked ? (
+                          <h2>
+                              {currentBuzzedPlayer === localPlayerId ? "You buzzed!" : `${buzzedName} buzzed!` }
+                          </h2>
+                      ):(
+                          <h2>Ready</h2>
+                      )}
+                  </div>
               </div>
               {isHost ? (
                   <div className="host-panel">
-                      <h3>Host Console</h3>
-                      <button
-                          type="button"
-                          onClick={() => socket?.emit(SOCKET_EVENTS.RESET)}
-                      >
-                          Reset
-                      </button>
-                      <button
-                          type="button"
-                          onClick={() => socket?.emit(SOCKET_EVENTS.END_GAME, { clearGroups })}
-                      >
-                          End Game
-                      </button>
-                      <label>
-                          <input
-                              type="checkbox"
-                              checked={clearGroups}
-                              onChange={(e) => setClearGroups(e.target.checked)}
+                      <div className="host-operations">
+                          <h3>Host Console</h3>
+                          <div className="host-controls">
+                              <div className="host-buttons">
+                                  <button
+                                      type="button"
+                                      onClick={() => socket?.emit(SOCKET_EVENTS.RESET)}
+                                  >
+                                      Reset
+                                  </button>
+                                  <button
+                                      type="button"
+                                      onClick={() => socket?.emit(SOCKET_EVENTS.END_GAME, { clearGroups })}
+                                  >
+                                      End Game
+                                  </button>
+                                  <label className="host-checkbox">
+                                      <input
+                                          type="checkbox"
+                                          checked={clearGroups}
+                                          onChange={(e) => setClearGroups(e.target.checked)}
 
-                          /> Reset Groups
-                      </label>
-                      <button
-                          type="button"
-                          onClick={handleLeaveGame}
-                      >
-                          Leave Game
-                      </button>
+                                      /> Reset Groups
+                                  </label>
+                                  <button
+                                      type="button"
+                                      onClick={handleLeaveGame}
+                                  >
+                                      Leave Game
+                                  </button>
+                              </div>
+                              {/* TODO: Add more score buttons, and each one should have a -itself */}
+                              <div className="points-controls">
+                                  <button
+                                      className="points-add"
+                                      type="button"
+                                      disabled={!scoreTarget.id}
+                                      onClick={() => socket?.emit(SOCKET_EVENTS.SCORE_ADJUST, { targetType: scoreTarget.type, targetId: scoreTarget.id, points: 4 })}
+                                  >
+                                      +4
+                                  </button>
+                                  <button
+                                      className="points-remove"
+                                      type="button"
+                                      disabled={!scoreTarget.id}
+                                      onClick={()=>socket?.emit(SOCKET_EVENTS.SCORE_ADJUST, { targetType: scoreTarget.type, targetId: scoreTarget.id, points: -4 })}
+                                  >
+                                      -4
+                                  </button>
+                              </div>
+                          </div>
+                      </div>
                       <div className="teams-container">
                           <table className="host-table">
                               <thead>
@@ -185,7 +218,7 @@ function App() {
                                           <td>
                                               <button
                                                   type="button"
-                                                  className="select-btn"
+                                                  className={`select-btn ${isGroupSelected ? "selected-team" : ""}`}
                                                   onClick={() => setScoreTarget({ type: 'group', id: groupName })}
                                               >
                                                   {isGroupSelected ? "Selected Team" : "Select Team"}
@@ -220,45 +253,39 @@ function App() {
                               </tbody>
                           </table>
                       </div>
-
-                      {/* TODO: Add more score buttons, and each one should have a -itself */}
-                      <div className="points-controls">
-                          <button
-                              type="button"
-                              disabled={!scoreTarget.id}
-                              onClick={() => socket?.emit(SOCKET_EVENTS.SCORE_ADJUST, { targetType: scoreTarget.type, targetId: scoreTarget.id, points: 4 })}
-                          >
-                              +4
-                          </button>
-                      </div>
                   </div>
               ):(
                   <div className="player-panel">
-                      <button
-                          type="button"
-                          className={`buzz-btn ${isLocked ? "btn-disabled" : "btn-active"}`}
-                          onClick={() => socket?.emit(SOCKET_EVENTS.BUZZ)}
-                          disabled={isLocked}
-                      >
-                          {isLocked ? "Locked" : "Buzz"}
-                      </button>
-                      <button
-                          type="button"
-                          className="edit-profile-button"
-                          onClick={()=>setHasJoined(false)}
-                      >
+                      <div className="buzz-btn-container">
+                          <button
+                              type="button"
+                              className={`buzz-btn ${isLocked ? "btn-disabled" : "btn-active"}`}
+                              onClick={() => socket?.emit(SOCKET_EVENTS.BUZZ)}
+                              disabled={isLocked}
+                          >
+                              {isLocked ? "Locked" : "Buzz"}
+                          </button>
+                      </div>
+                      <div className="other-player-btns">
+                          <button
+                              className="sigma-buttons"
+                              type="button"
+                              onClick={()=>setHasJoined(false)}
+                          >
                           Change Team / Name
                       </button>
                       <button
+                          className="sigma-buttons"
                           type="button"
                           onClick={handleLeaveGame}
                       >
                           Leave Game
                       </button>
+                      </div>
                   </div>
               )}
 
-              <div className = "playerList">
+              <div className = "player-list">
                   <h3>Connected Players ({gameState.players.length})</h3>
                   <ul>
                       {gameState.players.map(player => (

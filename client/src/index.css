@@ -1,1 +1,24 @@
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
 
+:root{
+    --text-primary: #F8FAFC;
+    --text-secondary: #CBD5E1;
+    --text-muted: #94A3B8;
+    --border-primary: #475569;
+    --background-primary: #0F172A;
+    --surface-primary: #1E293B;
+    --surface-elevated: #334155;
+    --button-primary: #3B82F6;
+    --button-primary-hover: #60A5FA;
+    --button-primary-active: #2563EB;
+}
+
+body{
+    background: var(--background-primary);
+    color: var(--text-primary);
+    font-family: system-ui, sans-serif;
+}
