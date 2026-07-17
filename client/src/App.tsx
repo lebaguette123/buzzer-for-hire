@@ -173,7 +173,6 @@ function App() {
                                       Leave Game
                                   </button>
                               </div>
-                              {/* TODO: Add more score buttons, and each one should have a -itself */}
                               <div className="points-controls">
                                   <button
                                       className="points-add"
@@ -184,12 +183,28 @@ function App() {
                                       +4
                                   </button>
                                   <button
+                                      className="points-add"
+                                      type="button"
+                                      disabled={!scoreTarget.id}
+                                      onClick={()=> socket?.emit(SOCKET_EVENTS.SCORE_ADJUST, { targetType: scoreTarget.type, targetId: scoreTarget.id, points: 10 })}
+                                  >
+                                      +10
+                                  </button>
+                                  <button
                                       className="points-remove"
                                       type="button"
                                       disabled={!scoreTarget.id}
                                       onClick={()=>socket?.emit(SOCKET_EVENTS.SCORE_ADJUST, { targetType: scoreTarget.type, targetId: scoreTarget.id, points: -4 })}
                                   >
                                       -4
+                                  </button>
+                                  <button
+                                      className="points-remove"
+                                      type="button"
+                                      disabled={!scoreTarget.id}
+                                      onClick={()=>socket?.emit(SOCKET_EVENTS.SCORE_ADJUST, { targetType: scoreTarget.type, targetId: scoreTarget.id, points: -10 })}
+                                  >
+                                      -10
                                   </button>
                               </div>
                           </div>
