@@ -348,6 +348,14 @@
     background: var(--button-primary-active);
 }
 
+.kick-button{
+    background: red;
+    color: var(--text-primary);
+    border: 1px solid darkred;
+    border-radius: 8px;
+    padding: 8px 12px;
+}
+
 .player-list{
     background: var(--surface-primary);
     border: 1px solid var(--border-primary);

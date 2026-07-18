@@ -1,0 +1,144 @@
+import { createServer } from "node:http";
+import express from "express";
+import { Server } from "socket.io";
+import { SOCKET_EVENTS } from "../shared/types.js";
+const app = express();
+const server = createServer(app);
+const io = new Server(server, { cors: { origin: "*" } });
+const activePlayers = {};
+const disconnectTimeouts = {};
+let groupPoints = {};
+let buzzedPlayerId = null;
+let hostPlayerId = null;
+function broadcastGameState() {
+    const state = {
+        buzzedPlayer: buzzedPlayerId,
+        hostPlayerId: hostPlayerId,
+        players: Object.values(activePlayers).map(p => ({
+            id: p.id,
+            nickname: p.nickname,
+            score: p.score,
+            group: p.group,
+        })),
+        groupPoints: groupPoints || {},
+    };
+    io.emit(SOCKET_EVENTS.UPDATE_STATE, state);
+}
+io.on("connection", (socket) => {
+    const playerId = socket.handshake.auth.playerId;
+    const nickname = socket.handshake.auth.nickname || `Player_${socket.id.substring(0, 4)}`;
+    const group = socket.handshake.auth.group || nickname;
+    if (!playerId || !nickname) {
+        console.log(`Rejected connection: Missing playerId from socket ${socket.id} to new socket: ${socket.id}`);
+        socket.disconnect();
+        return;
+    }
+    if (disconnectTimeouts[playerId]) {
+        clearTimeout(disconnectTimeouts[playerId]);
+        delete disconnectTimeouts[playerId];
+        console.log(`[Saved] ${nickname} reconnected before timeout.`);
+    }
+    if (activePlayers[playerId]) {
+        activePlayers[playerId].currentSocketId = socket.id;
+        activePlayers[playerId].nickname = nickname;
+        activePlayers[playerId].group = group || nickname;
+        console.log(`[Reconnected] ${nickname} resumed their session.`);
+    }
+    else {
+        activePlayers[playerId] = {
+            id: playerId,
+            nickname: nickname,
+            currentSocketId: socket.id,
+            score: 0,
+            group: group
+        };
+    }
+    if (!hostPlayerId || !activePlayers[hostPlayerId]) {
+        hostPlayerId = playerId;
+        console.log(`Host designated. Player: ${nickname} (${playerId})`);
+    }
+    broadcastGameState();
+    socket.on("disconnect", () => {
+        if (activePlayers[playerId] && socket.id === activePlayers[playerId].currentSocketId) {
+            console.log(`Socket dropped: ${socket.id}. Starting 10s grace period for ${nickname}.`);
+            disconnectTimeouts[playerId] = setTimeout(() => {
+                console.log(`[Timeout] Erasing stale player: ${nickname}`);
+                delete activePlayers[playerId];
+                delete disconnectTimeouts[playerId];
+                if (hostPlayerId === playerId) {
+                    const remaining = Object.keys(activePlayers);
+                    hostPlayerId = remaining[0] ?? null;
+                }
+                if (buzzedPlayerId === playerId)
+                    buzzedPlayerId = null;
+                broadcastGameState();
+            }, 10000);
+        }
+    });
+    socket.on(SOCKET_EVENTS.BUZZ, () => {
+        if (playerId === hostPlayerId)
+            return;
+        if (!buzzedPlayerId) {
+            buzzedPlayerId = playerId;
+            console.log(`Buzzer pressed by: ${activePlayers[playerId]?.nickname}`);
+            broadcastGameState();
+        }
+    });
+    socket.on(SOCKET_EVENTS.RESET, () => {
+        if (playerId !== hostPlayerId) {
+            console.warn(`Unauthorized reset by ${nickname}`);
+            return;
+        }
+        buzzedPlayerId = null;
+        console.log("Buzzer reset");
+        broadcastGameState();
+    });
+    socket.on(SOCKET_EVENTS.SCORE_ADJUST, (data) => {
+        if (playerId !== hostPlayerId)
+            return;
+        if (data.targetType === 'group') {
+            const currentPoints = groupPoints[data.targetId] || 0;
+            groupPoints[data.targetId] = currentPoints + data.points;
+        }
+        else if (data.targetType === 'player') {
+            const targetPlayer = activePlayers[data.targetId];
+            if (targetPlayer) {
+                targetPlayer.score += data.points;
+            }
+        }
+        buzzedPlayerId = null;
+        broadcastGameState();
+    });
+    socket.on(SOCKET_EVENTS.LEAVE_GAME, () => {
+        console.log(`[Explicit Leave] ${nickname} clicked leave.`);
+        delete activePlayers[playerId];
+        if (disconnectTimeouts[playerId]) {
+            clearTimeout(disconnectTimeouts[playerId]);
+            delete disconnectTimeouts[playerId];
+        }
+        if (hostPlayerId === playerId) {
+            const remaining = Object.keys(activePlayers);
+            hostPlayerId = remaining[0] ?? null;
+        }
+        if (buzzedPlayerId === playerId)
+            buzzedPlayerId = null;
+        broadcastGameState();
+        socket.disconnect();
+    });
+    socket.on(SOCKET_EVENTS.END_GAME, (data) => {
+        if (playerId !== hostPlayerId)
+            return;
+        buzzedPlayerId = null;
+        Object.values(activePlayers).forEach(p => {
+            p.score = 0;
+            if (data?.clearGroups) {
+                p.group = "";
+            }
+        });
+        broadcastGameState();
+    });
+});
+const PORT = 3000;
+server.listen(PORT, "0.0.0.0", () => {
+    console.log(`Server started on port ${PORT}. Players connect using local IP`);
+});

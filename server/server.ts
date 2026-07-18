@@ -150,6 +150,15 @@ io.on("connection", (socket) => {
         broadcastGameState();
     });
 
+    socket.on(SOCKET_EVENTS.KICK_PLAYER, (targetPlayerId: string) => {
+        if (playerId !== hostPlayerId) return;
+        if (activePlayers[targetPlayerId]) {
+            delete activePlayers[targetPlayerId];
+            if (buzzedPlayerId === targetPlayerId) buzzedPlayerId = null;
+            broadcastGameState();
+        }
+    });
+
 });
 
 const PORT = 3000;
