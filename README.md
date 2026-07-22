@@ -6,6 +6,7 @@ How to compile/run app & server:
 # Terminal in /server
 npm install
 npx ts-node server.ts
+node dist/server/server.js
 
 # Terminal in /client
 npm install

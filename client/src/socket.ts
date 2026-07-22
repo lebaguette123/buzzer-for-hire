@@ -9,9 +9,14 @@ if(!playerId) {
 export let socket: Socket;
 const currentHost = window.location.hostname;
 
+export function getLink(nickname: string, group: string) {
+    return `http://${currentHost}:3000?nickname=${nickname}&group=${group}`;
+}
+
 export function connectSocket(nickname: string, group: string){
     localStorage.setItem("player_nickname", nickname);
     socket = io(`http://${currentHost}:3000`, {
+        reconnection: false,
         auth: {
             playerId: playerId,
             nickname: nickname,
