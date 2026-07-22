@@ -9,6 +9,7 @@ function App() {
     const [group, setGroup] = useState(() => localStorage.getItem('player_group') || "");
     const [scoreTarget, setScoreTarget] = useState<{ type: 'group' | 'player'; id: string }>({type: 'group', id: ''});
     const [clearGroups, setClearGroups] = useState(false);
+    const [kickMessage, setKickMessage] = useState<string | null>(null);
 
     const [gameState, setGameState] = useState<GameState>({
         buzzedPlayer: null,
@@ -64,6 +65,7 @@ function App() {
 
 
         const onKicked = () => {
+            setKickMessage("You were kicked from the game.");
             localStorage.removeItem('player_nickname');
             localStorage.removeItem('player_group');
             setNickname("");
@@ -92,6 +94,7 @@ function App() {
           if(!nickname.trim()) return;
           const cleanName = nickname.trim();
           const cleanGroup = group.trim() || cleanName;
+          setKickMessage(null);
           localStorage.setItem("player_nickname", cleanName);
           localStorage.setItem("player_group", cleanGroup);
           connectSocket(cleanName, cleanGroup);
@@ -108,6 +111,9 @@ function App() {
           return (
               <div className="login">
                   <h1 className="form-heading">Login</h1>
+                  {kickMessage && (
+                      <div className="kick-message">{kickMessage}</div>
+                  )}
                   <form className="login-form" onSubmit={handleJoinGame}>
                       <div className="form-group">
                           <label htmlFor="nickname">
@@ -324,7 +330,7 @@ function App() {
                             <span className="player-list-name">
                                 {player.nickname} [{player.group}] ({player.score} pts) {player.id === localStorage.getItem("player_id") ? " (You)" : ""}
                             </span>
-                            {isHost && player.id !== gameState.hostPlayerId && (
+                            {isHost && player.id !== gameState.hostPlayerId && ( // kick button only visible to host
                                 <button
                                     className="kick-buttons"
                                     type="button"

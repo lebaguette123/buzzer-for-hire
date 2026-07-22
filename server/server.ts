@@ -10,6 +10,7 @@ const io = new Server(server, { cors: { origin: "*" } });
 const activePlayers: Record<string, Player & { currentSocketId: string; }> = {};
 const disconnectTimeouts: Record<string, NodeJS.Timeout> = {};
 const kickedPlayerIds = new Set<string>();
+const kickedPlayerTimeouts: Record<string, NodeJS.Timeout> = {};
 let groupPoints: { [groupName: string]: number } ={};
 let buzzedPlayerId: string | null = null;
 let hostPlayerId: string | null = null;
@@ -46,6 +47,13 @@ function removePlayer(playerIdToRemove: string, reason: "leave" | "kick") {
 
     if (reason === "kick") {
         kickedPlayerIds.add(playerIdToRemove);
+        if (kickedPlayerTimeouts[playerIdToRemove]) {
+            clearTimeout(kickedPlayerTimeouts[playerIdToRemove]);
+        }
+        kickedPlayerTimeouts[playerIdToRemove] = setTimeout(() => {
+            kickedPlayerIds.delete(playerIdToRemove);
+            delete kickedPlayerTimeouts[playerIdToRemove];
+        }, 15000);
     }
 
     if (hostPlayerId === playerIdToRemove) {
