@@ -63,9 +63,18 @@ function App() {
         };
 
 
+        const onKicked = () => {
+            localStorage.removeItem('player_nickname');
+            localStorage.removeItem('player_group');
+            setNickname("");
+            setGroup("");
+            setHasJoined(false);
+        };
+
         socket.on("connect", onConnect)
         socket.on("disconnect", onDisconnect)
         socket.on(SOCKET_EVENTS.UPDATE_STATE, onUpdateState);
+        socket.on("kicked", onKicked);
 
         if (socket.connected) onConnect();
 
@@ -73,6 +82,7 @@ function App() {
           socket.off("connect", onConnect);
           socket.off("disconnect", onDisconnect);
           socket.off(SOCKET_EVENTS.UPDATE_STATE, onUpdateState);
+          socket.off("kicked", onKicked);
 
         };
       }, [hasJoined, nickname, group]);
@@ -86,6 +96,12 @@ function App() {
           localStorage.setItem("player_group", cleanGroup);
           connectSocket(cleanName, cleanGroup);
           setHasJoined(true);
+      }
+
+      const handleKickPlayer = (playerId: string) => {
+          if(socket) {
+              socket.emit(SOCKET_EVENTS.KICK_PLAYER, playerId);
+          }
       }
 
       if (!hasJoined){
@@ -304,9 +320,20 @@ function App() {
                   <h3>Connected Players ({gameState.players.length})</h3>
                   <ul>
                       {gameState.players.map(player => (
-                          <li key={player.id}>
-                              {player.nickname} [{player.group}] ({player.score} pts) {player.id === localStorage.getItem("player_id") ? " (You)" : ""}
-                          </li>
+                        <li key={player.id} className="player-list-entry">
+                            <span className="player-list-name">
+                                {player.nickname} [{player.group}] ({player.score} pts) {player.id === localStorage.getItem("player_id") ? " (You)" : ""}
+                            </span>
+                            {isHost && player.id !== gameState.hostPlayerId && (
+                                <button
+                                    className="kick-buttons"
+                                    type="button"
+                                    onClick={() => handleKickPlayer(player.id)}
+                                >
+                                    Kick
+                                </button>
+                            )}
+                        </li>
                       ))}
                   </ul>
               </div>
@@ -315,3 +342,4 @@ function App() {
 }
 
 export default App
+

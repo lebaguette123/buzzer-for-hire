@@ -5,6 +5,7 @@ export const SOCKET_EVENTS ={
     SCORE_ADJUST: "score_adjust",
     END_GAME: "end_game",
     LEAVE_GAME: "leave_game",
+    KICK_PLAYER: "kick_player",
 } as const;
 
 export interface Player{
@@ -19,4 +20,3 @@ export interface GameState {
     players: Player[];
     groupPoints: { [groupName: string]: number };
 }
-
