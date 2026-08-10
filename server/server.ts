@@ -9,6 +9,8 @@ const io = new Server(server, { cors: { origin: "*" } });
 
 const activePlayers: Record<string, Player & { currentSocketId: string; }> = {};
 const disconnectTimeouts: Record<string, NodeJS.Timeout> = {};
+const kickedPlayerIds = new Set<string>();
+const kickedPlayerTimeouts: Record<string, NodeJS.Timeout> = {};
 let groupPoints: { [groupName: string]: number } ={};
 let buzzedPlayerId: string | null = null;
 let hostPlayerId: string | null = null;
@@ -27,6 +29,40 @@ function broadcastGameState(){
     }
     io.emit(SOCKET_EVENTS.UPDATE_STATE, state);
 }
+
+function removePlayer(playerIdToRemove: string, reason: "leave" | "kick") {
+    const player = activePlayers[playerIdToRemove];
+    if (!player) return;
+
+    if (disconnectTimeouts[playerIdToRemove]) {
+        clearTimeout(disconnectTimeouts[playerIdToRemove]);
+        delete disconnectTimeouts[playerIdToRemove];
+    }
+
+    delete activePlayers[playerIdToRemove];
+
+    if (buzzedPlayerId === playerIdToRemove) {
+        buzzedPlayerId = null;
+    }
+
+    if (reason === "kick") {
+        kickedPlayerIds.add(playerIdToRemove);
+        if (kickedPlayerTimeouts[playerIdToRemove]) {
+            clearTimeout(kickedPlayerTimeouts[playerIdToRemove]);
+        }
+        kickedPlayerTimeouts[playerIdToRemove] = setTimeout(() => {
+            kickedPlayerIds.delete(playerIdToRemove);
+            delete kickedPlayerTimeouts[playerIdToRemove];
+        }, 15000);
+    }
+
+    if (hostPlayerId === playerIdToRemove) {
+        const remaining = Object.keys(activePlayers);
+        hostPlayerId = remaining[0] ?? null;
+    }
+
+    broadcastGameState();
+}
 io.on("connection", (socket) => {
     const playerId = socket.handshake.auth.playerId;
     const nickname = socket.handshake.auth.nickname || `Player_${socket.id.substring(0,4)}`;
@@ -37,6 +73,14 @@ io.on("connection", (socket) => {
         socket.disconnect()
         return;
     }
+
+    if (kickedPlayerIds.has(playerId)) {
+        console.log(`[Rejected] ${nickname} attempted to reconnect after being kicked.`);
+        socket.emit("kicked", { reason: "You were kicked from the game." });
+        socket.disconnect(true);
+        return;
+    }
+
     if (disconnectTimeouts[playerId]){
         clearTimeout(disconnectTimeouts[playerId]);
         delete disconnectTimeouts[playerId];
@@ -116,22 +160,27 @@ io.on("connection", (socket) => {
         broadcastGameState();
     });
 
+    socket.on(SOCKET_EVENTS.KICK_PLAYER, (targetPlayerId: string) => {
+        if (playerId !== hostPlayerId) return;
+
+        const targetPlayer = activePlayers[targetPlayerId];
+        if (!targetPlayer || targetPlayer.id === hostPlayerId) return;
+
+        console.log(`[Kick] Host ${nickname} kicked ${targetPlayer.nickname}.`);
+
+        const targetSocket = io.sockets.sockets.get(targetPlayer.currentSocketId);
+        if (targetSocket) {
+            targetSocket.emit("kicked", { reason: "You were kicked from the game." });
+            targetSocket.disconnect(true);
+        }
+
+        removePlayer(targetPlayerId, "kick");
+    });
+
     socket.on(SOCKET_EVENTS.LEAVE_GAME, () => {
         console.log(`[Explicit Leave] ${nickname} clicked leave.`);
 
-        delete activePlayers[playerId];
-        if (disconnectTimeouts[playerId]) {
-            clearTimeout(disconnectTimeouts[playerId]);
-            delete disconnectTimeouts[playerId];
-        }
-
-        if (hostPlayerId === playerId) {
-            const remaining = Object.keys(activePlayers);
-            hostPlayerId = remaining[0] ?? null;
-        }
-        if (buzzedPlayerId === playerId) buzzedPlayerId = null;
-
-        broadcastGameState();
+        removePlayer(playerId, "leave");
         socket.disconnect();
     });
 
