@@ -10,6 +10,7 @@ function App() {
     const [scoreTarget, setScoreTarget] = useState<{ type: 'group' | 'player'; id: string }>({type: 'group', id: ''});
     const [clearGroups, setClearGroups] = useState(false);
     const [kickMessage, setKickMessage] = useState<string | null>(null);
+    const [showKickMessage, setShowKickMessage] = useState(false);
 
     const [gameState, setGameState] = useState<GameState>({
         buzzedPlayer: null,
@@ -63,6 +64,22 @@ function App() {
             }
         };
 
+        useEffect(()=>{
+            if(!kickMessage){
+                setShowKickMessage(false);
+                return;
+            }
+
+            setShowKickMessage(true);
+            const hideTimer = window.setTimeout(()=> setShowKickMessage(false), 2500);
+            const clearTimer = window.setTimeout(()=> setKickMessage(null), 3000);
+
+            return ()=>{
+                clearTimeout(hideTimer);
+                clearTimeout(clearTimer);
+            };
+        }, [kickMessage])
+
 
         const onKicked = () => {
             setKickMessage("You were kicked from the game.");
@@ -112,7 +129,7 @@ function App() {
               <div className="login">
                   <h1 className="form-heading">Login</h1>
                   {kickMessage && (
-                      <div className="kick-message">{kickMessage}</div>
+                      <div className={`kick-message ${showKickMessage ? "visible" : "hidden"}`}>{kickMessage}</div>
                   )}
                   <form className="login-form" onSubmit={handleJoinGame}>
                       <div className="form-group">
