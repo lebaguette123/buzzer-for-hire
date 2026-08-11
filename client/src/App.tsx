@@ -39,6 +39,22 @@ function App() {
     const uniqueGroups = Array.from(new Set(gameState.players.map(p => p.group)));
 
     useEffect(()=>{
+        if(!kickMessage){
+            setShowKickMessage(false);
+            return;
+        }
+
+        setShowKickMessage(true);
+        const hideTimer = window.setTimeout(()=> setShowKickMessage(false), 2500);
+        const clearTimer = window.setTimeout(()=> setKickMessage(null), 3000);
+
+        return ()=>{
+            clearTimeout(hideTimer);
+            clearTimeout(clearTimer);
+        };
+    }, [kickMessage]);
+
+    useEffect(()=>{
         if (hasJoined && !socket){
             connectSocket(nickname, group);
         }
@@ -63,22 +79,6 @@ function App() {
                 }
             }
         };
-
-        useEffect(()=>{
-            if(!kickMessage){
-                setShowKickMessage(false);
-                return;
-            }
-
-            setShowKickMessage(true);
-            const hideTimer = window.setTimeout(()=> setShowKickMessage(false), 2500);
-            const clearTimer = window.setTimeout(()=> setKickMessage(null), 3000);
-
-            return ()=>{
-                clearTimeout(hideTimer);
-                clearTimeout(clearTimer);
-            };
-        }, [kickMessage])
 
 
         const onKicked = () => {
