@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import {connectSocket, socket} from "./socket"
 import './App.css'
 import {type GameState, SOCKET_EVENTS} from "../../shared/types"
+import {QRCodeSVG} from "qrcode.react";
 
 function App() {
     const [nickname, setNickname] = useState(() => localStorage.getItem('player_nickname') || "");
@@ -11,6 +12,7 @@ function App() {
     const [clearGroups, setClearGroups] = useState(false);
     const [kickMessage, setKickMessage] = useState<string | null>(null);
     const [showKickMessage, setShowKickMessage] = useState(false);
+    const [showQrCode, setShowQrCode] = useState(false);
 
     const [gameState, setGameState] = useState<GameState>({
         buzzedPlayer: null,
@@ -181,6 +183,23 @@ function App() {
               </div>
               {isHost ? (
                   <div className="host-panel">
+                      <button type="button" className="share-btn" onClick={()=>setShowQrCode(!showQrCode)}>
+                          Share
+                      </button>
+                      {showQrCode && (
+                          <div className="qrcode-backdrop" onClick={() => setShowQrCode(false)}>
+                              <div className="qrcode" onClick={(e) => e.stopPropagation()}>
+                                  <QRCodeSVG
+                                      value={`${window.location.origin}`}
+                                      size={256}
+                                      level="L"
+                                      bgColor="#ffffff"
+                                      fgColor="#000000"
+                                      includeMargin={true}
+                                  />
+                              </div>
+                          </div>
+                      )}
                       <div className="host-operations">
                           <h3>Host Console</h3>
                           <div className="host-controls">
