@@ -195,8 +195,10 @@ function App() {
                                       level="L"
                                       bgColor="#ffffff"
                                       fgColor="#000000"
-                                      includeMargin={true}
+                                      marginSize={4}
                                   />
+                                  <p>Scan to join</p>
+                                  <p>Or go to {window.location.origin}</p>
                               </div>
                           </div>
                       )}
