@@ -1,6 +1,6 @@
 import {io, Socket} from "socket.io-client"
 
-let playerId = localStorage.getItem("player_id");
+let playerId = localStorage.getItem( "player_id");
 if(!playerId) {
     playerId = "usr_" + Math.random().toString(36).substring(2, 11);
     localStorage.setItem("player_id", playerId);
@@ -8,10 +8,6 @@ if(!playerId) {
 
 export let socket: Socket;
 const currentHost = window.location.hostname;
-
-export function getLink(nickname: string, group: string) {
-    return `http://${currentHost}:3000?nickname=${nickname}&group=${group}`;
-}
 
 export function connectSocket(nickname: string, group: string){
     localStorage.setItem("player_nickname", nickname);
